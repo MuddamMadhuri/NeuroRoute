@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#0d2842"/>
+      <stop offset="100%" stop-color="#0b1120"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="600" height="400" rx="24" fill="url(#g)"/>
+  <rect x="12" y="12" width="576" height="376" rx="18" fill="none" stroke="#1e293b" stroke-width="2"/>
+  <g stroke="#22d3ee" stroke-width="3" fill="#081526" filter="url(#glow)">
+    <ellipse cx="215" cy="122" rx="54" ry="16"/>
+    <path d="M161 122 V204 C161 213 185 220 215 220 C245 220 269 213 269 204 V122"/>
+    <path d="M161 163 C161 172 185 179 215 179 C245 179 269 172 269 163" fill="none"/>
+  </g>
+  <rect x="325" y="114" width="124" height="104" rx="16" fill="#081526" stroke="#38bdf8" stroke-width="3" filter="url(#glow)"/>
+  <text x="387" y="176" text-anchor="middle" font-family="ui-monospace, monospace" font-size="30" font-weight="700" fill="#38bdf8">∑ f(x)</text>
+  <line x1="269" y1="166" x2="325" y2="166" stroke="#2dd4bf" stroke-width="3" stroke-dasharray="6 4"/>
+  <text x="300" y="310" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="700" fill="#f8fafc">Tier 2 · RAG + Math</text>
+  <text x="300" y="344" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" fill="#38bdf8">FAISS Vector Search + SymPy Sandbox</text>
+</svg>

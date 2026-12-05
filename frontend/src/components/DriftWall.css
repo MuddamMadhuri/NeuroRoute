@@ -1,0 +1,171 @@
+.drift-wall {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+.drift-wall__stage {
+  position: absolute;
+  inset: -12% -10%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: var(--drift-perspective, 1200px);
+}
+
+.drift-wall__plane {
+  display: flex;
+  gap: var(--drift-gap, 18px);
+  transform-style: preserve-3d;
+  transform: rotateX(var(--drift-tilt, 16deg)) rotateY(var(--drift-turn, -14deg));
+  transition: transform 0.25s ease-out;
+}
+
+.drift-wall__column {
+  display: flex;
+  flex-direction: column;
+  width: var(--drift-tile-w, 200px);
+  transform-style: preserve-3d;
+}
+
+.drift-wall__track {
+  display: flex;
+  flex-direction: column;
+  gap: var(--drift-gap, 18px);
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+.drift-wall__track--up {
+  animation: drift-scroll-up 32s linear infinite;
+}
+
+.drift-wall__track--down {
+  animation: drift-scroll-down 32s linear infinite;
+}
+
+.drift-wall__column:hover .drift-wall__track,
+.drift-wall--paused .drift-wall__track {
+  animation-play-state: paused;
+}
+
+.drift-wall__tile {
+  position: relative;
+  display: block;
+  width: var(--drift-tile-w, 200px);
+  height: var(--drift-tile-h, 132px);
+  padding: 0;
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0b1120;
+  cursor: pointer;
+  opacity: var(--drift-dim, 0.55);
+  transform: translateZ(0);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.35s ease;
+}
+
+.drift-wall__tile:hover {
+  opacity: 1;
+  border-color: rgba(34, 211, 238, 0.72);
+  transform: translateZ(var(--drift-lift, 64px)) scale(1.04);
+  box-shadow: 0 20px 38px rgba(0, 0, 0, 0.65), 0 0 24px rgba(34, 211, 238, 0.22);
+  z-index: 10;
+}
+
+.drift-wall__tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.drift-wall__caption {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(9, 13, 22, 0.92);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.drift-wall__tile:hover .drift-wall__caption {
+  opacity: 1;
+}
+
+.drift-wall__fade {
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.drift-wall__fade--top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28%;
+  opacity: var(--drift-fade, 0.6);
+  background: linear-gradient(to bottom, var(--drift-overlay, #090d16) 0%, transparent 100%);
+}
+
+.drift-wall__fade--bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 32%;
+  opacity: var(--drift-fade, 0.6);
+  background: linear-gradient(to top, var(--drift-overlay, #090d16) 0%, transparent 100%);
+}
+
+.drift-wall__fade--sides {
+  inset: 0;
+  opacity: var(--drift-fade, 0.6);
+  background: linear-gradient(
+    to right,
+    var(--drift-overlay, #090d16) 0%,
+    transparent 16%,
+    transparent 84%,
+    var(--drift-overlay, #090d16) 100%
+  );
+}
+
+@keyframes drift-scroll-up {
+  from {
+    transform: translateY(0%);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+@keyframes drift-scroll-down {
+  from {
+    transform: translateY(-50%);
+  }
+  to {
+    transform: translateY(0%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift-wall__track--up,
+  .drift-wall__track--down {
+    animation: none;
+  }
+}

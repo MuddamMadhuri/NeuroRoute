@@ -1,0 +1,172 @@
+[
+  {
+    "chunk_id": "01_neuroroute_architecture#0",
+    "source": "01_neuroroute_architecture.md",
+    "text": "# NeuroRoute Adaptive Inference Architecture\n\nNeuroRoute is a self-optimizing AI inference engine designed to minimize end-to-end latency and token cost while preserving output accuracy. Rather than sending every prompt to a single monolithic frontier model, NeuroRoute executes a dynamic Directed Acyclic Graph (DAG) tailored to each request."
+  },
+  {
+    "chunk_id": "01_neuroroute_architecture#1",
+    "source": "01_neuroroute_architecture.md",
+    "text": "## Pipeline Stages\n1. **Complexity Estimator (<30ms):** Runs locally on CPU using `all-MiniLM-L6-v2` sentence embeddings paired with a calibrated `LogisticRegression` classifier and deterministic regex/keyword heuristics. No external LLM call is made during routing.\n2. **Dynamic DAG Builder:** Selects only the necessary execution nodes:\n   - `tier_1_fast`: `llama-3.1-8b-instant` (Groq) or `gemini-3.5-flash-lite` for straightforward queries.\n   - `tier_2_tool`: `gemini-3.6-flash` or `llama-3.3-70"
+  },
+  {
+    "chunk_id": "01_neuroroute_architecture#2",
+    "source": "01_neuroroute_architecture.md",
+    "text": "straightforward queries.\n   - `tier_2_tool`: `gemini-3.6-flash` or `llama-3.3-70b-versatile` paired with optional FAISS RAG retrieval, SymPy math sandbox evaluation, or base64 vision preprocessing.\n   - `tier_3_deep`: `gemini-3.1-pro` followed by an independent cross-model verification pass.\n3. **Confidence Check & Automatic Escalation:** Evaluates output groundedness (cosine similarity between retrieved RAG chunks and generated answer), exact math sandbox verification, or cross-model verificati"
+  },
+  {
+    "chunk_id": "01_neuroroute_architecture#3",
+    "source": "01_neuroroute_architecture.md",
+    "text": "nd generated answer), exact math sandbox verification, or cross-model verification. When `confidence_score < confidence_threshold` (default `0.78`) and the current tier is below Tier 3, NeuroRoute automatically escalates to the next tier and appends escalation edges to the execution graph.\n4. **Telemetry Logger:** Records wall-clock latency (`time.perf_counter()`), actual input/output token counts, real USD cost, and baseline Tier-3 cost savings into SQLite."
+  },
+  {
+    "chunk_id": "02_kubernetes_autoscaling#0",
+    "source": "02_kubernetes_autoscaling.md",
+    "text": "# Kubernetes Autoscaling Engineering Guide"
+  },
+  {
+    "chunk_id": "02_kubernetes_autoscaling#1",
+    "source": "02_kubernetes_autoscaling.md",
+    "text": "## Horizontal Pod Autoscaler (HPA)\nThe Kubernetes Horizontal Pod Autoscaler automatically scales the number of pods in a Deployment, ReplicaSet, or StatefulSet based on observed CPU utilization, memory usage, or custom application metrics.\n- **Default sync period:** The HPA controller checks metrics every 15 seconds (`--horizontal-pod-autoscaler-sync-period`).\n- **Stabilization window:** Scale-down operations default to a 300-second (5-minute) stabilization window (`stabilizationWindowSeconds: 3"
+  },
+  {
+    "chunk_id": "02_kubernetes_autoscaling#2",
+    "source": "02_kubernetes_autoscaling.md",
+    "text": "to a 300-second (5-minute) stabilization window (`stabilizationWindowSeconds: 300`) to prevent pod thrashing during fluctuating traffic. Scale-up defaults to 0 seconds for rapid responsiveness.\n- **Target calculation:** `desiredReplicas = ceil[currentReplicas * (currentMetricValue / desiredMetricValue)]`. Changes within a 10% tolerance band (`--horizontal-pod-autoscaler-tolerance=0.1`) are ignored."
+  },
+  {
+    "chunk_id": "02_kubernetes_autoscaling#3",
+    "source": "02_kubernetes_autoscaling.md",
+    "text": "## Vertical Pod Autoscaler (VPA) & KEDA\n- **VPA** adjusts container `requests` and `limits` automatically. Running VPA in `Auto` mode on CPU/memory simultaneously with an HPA targeting CPU/memory is discouraged because both controllers will fight over scaling decisions.\n- **KEDA (Kubernetes Event-Driven Autoscaling)** extends HPA with 60+ event scalers (Kafka lag, SQS queue depth, Prometheus queries, Redis lists) and supports scaling workloads down to zero replicas when idle."
+  },
+  {
+    "chunk_id": "03_vector_databases_faiss#0",
+    "source": "03_vector_databases_faiss.md",
+    "text": "# Vector Search with FAISS and MiniLM Embeddings\n\n## Embedding Model: all-MiniLM-L6-v2\n`all-MiniLM-L6-v2` maps sentences and paragraphs into a 384-dimensional dense vector space. When embeddings are L2-normalized (`normalize_embeddings=True`), the inner product between two vectors equals their cosine similarity in `[-1.0, 1.0]`."
+  },
+  {
+    "chunk_id": "03_vector_databases_faiss#1",
+    "source": "03_vector_databases_faiss.md",
+    "text": "## FAISS Index Selection\n- **IndexFlatIP:** Exact inner-product search. When paired with L2-normalized vectors, it performs exact cosine similarity search with zero recall loss and sub-millisecond query latency for up to ~100,000 chunks.\n- **IndexIVFFlat:** Inverted file index using k-means Voronoi cells (`nlist`) to trade a small amount of recall for faster search at 1M+ vectors (`nprobe` controls cells scanned at query time).\n- **IndexHNSWFlat:** Hierarchical Navigable Small World graph provid"
+  },
+  {
+    "chunk_id": "03_vector_databases_faiss#2",
+    "source": "03_vector_databases_faiss.md",
+    "text": "uery time).\n- **IndexHNSWFlat:** Hierarchical Navigable Small World graph providing high recall and fast approximate nearest neighbor search, at the cost of higher RAM overhead for graph links."
+  },
+  {
+    "chunk_id": "03_vector_databases_faiss#3",
+    "source": "03_vector_databases_faiss.md",
+    "text": "## RAG Chunking Best Practices\n- Split technical documents into overlapping chunks of roughly 350\u2013600 characters (or 100\u2013200 tokens) with 15\u201320% overlap to preserve cross-sentence context.\n- Retrieve top-k (`k=3` to `k=5`) chunks and filter out chunks below a minimum cosine similarity threshold (e.g., `0.25`) to prevent irrelevant context pollution."
+  },
+  {
+    "chunk_id": "04_fastapi_async_patterns#0",
+    "source": "04_fastapi_async_patterns.md",
+    "text": "# FastAPI Async Architecture & Concurrency Patterns\n\n## Shared HTTP Client via Lifespan\nCreating a new `httpx.AsyncClient` on every incoming FastAPI request wastes TCP handshakes and TLS negotiation time. Instead, initialize a single `httpx.AsyncClient` inside FastAPI's `@asynccontextmanager async def lifespan(app)` and close it gracefully on shutdown to enable HTTP/1.1 keep-alive or HTTP/2 connection pooling."
+  },
+  {
+    "chunk_id": "04_fastapi_async_patterns#1",
+    "source": "04_fastapi_async_patterns.md",
+    "text": "acefully on shutdown to enable HTTP/1.1 keep-alive or HTTP/2 connection pooling.\n## Handling CPU-Bound Work in Async Endpoints\nCalling heavy synchronous libraries (such as PyTorch inference or large matrix operations) directly inside an `async def` route handler blocks the asyncio event loop. Small sub-30ms operations (like single-query `all-MiniLM-L6-v2` encoding) may run quickly, while heavier batch encoding or FAISS index builds should run at startup or via `asyncio.to_thread(...)`."
+  },
+  {
+    "chunk_id": "04_fastapi_async_patterns#2",
+    "source": "04_fastapi_async_patterns.md",
+    "text": "ing or FAISS index builds should run at startup or via `asyncio.to_thread(...)`.\n## SQLite Telemetry Concurrency\nWhen logging telemetry from an async FastAPI server to SQLite:\n- Enable Write-Ahead Logging (`PRAGMA journal_mode=WAL;`) and set `busy_timeout=5000` so concurrent reads do not block writes.\n- Use parameterized SQL queries exclusively to prevent SQL injection and reuse compiled query plans."
+  },
+  {
+    "chunk_id": "05_llm_inference_optimization#0",
+    "source": "05_llm_inference_optimization.md",
+    "text": "# LLM Inference Optimization & Cascade Routing\n\n## Latency Metrics\n- **TTFT (Time to First Token):** Dominated by prompt prefill compute (`O(N)` to `O(N^2)` in prompt length `N`). Larger prompts increase TTFT directly.\n- **TPOT (Time Per Output Token):** Dominated by memory bandwidth while streaming autoregressive decoding steps and reading the KV cache.\n- **E2E Latency:** `TTFT + (TPOT * output_tokens)`."
+  },
+  {
+    "chunk_id": "05_llm_inference_optimization#1",
+    "source": "05_llm_inference_optimization.md",
+    "text": "## Serving Optimizations\n- **PagedAttention / KV Cache Sharing:** Eliminates contiguous memory fragmentation by paging key-value tensors into fixed-size blocks, boosting batch throughput 2x\u20134x.\n- **Continuous Batching:** Inserts new requests at iteration boundaries rather than waiting for an entire static batch to finish.\n- **Speculative Decoding:** Uses a small draft model to propose `K` candidate tokens verified in parallel by a larger target model in a single forward pass, preserving the exac"
+  },
+  {
+    "chunk_id": "05_llm_inference_optimization#2",
+    "source": "05_llm_inference_optimization.md",
+    "text": "parallel by a larger target model in a single forward pass, preserving the exact target output distribution.\n- **Model Cascading (Dynamic Routing):** Routes easy queries directly to a fast 8B/lite model (`llama-3.1-8b-instant`) and reserves expensive 70B/Pro models (`gemini-3.1-pro`) only for complex or low-confidence cases, often reducing total inference cost by 50\u201380%."
+  },
+  {
+    "chunk_id": "06_financial_risk_compliance#0",
+    "source": "06_financial_risk_compliance.md",
+    "text": "# Enterprise AI Governance, Risk & Compliance Policy\n\n## High-Stakes Classification (Mandatory Tier 3 Policy)\nQueries involving financial auditing, SOX compliance, clinical diagnosis, HIPAA-protected data, legal contract liability, security incident response, or cryptographic key management are classified as high-risk workloads. Under enterprise policy, high-risk queries must be routed to Tier 3 (`gemini-3.1-pro`) with an independent cross-model verification pass before delivery."
+  },
+  {
+    "chunk_id": "06_financial_risk_compliance#1",
+    "source": "06_financial_risk_compliance.md",
+    "text": "## Auditability & Deterministic Tooling\n- **Zero Unverified Arithmetic:** Financial ratios, tax calculations, interest compounding, and risk-weighted asset formulas must never rely purely on autoregressive token prediction. They must be evaluated inside a deterministic symbolic/AST math sandbox (SymPy).\n- **Telemetry Retention:** Every inference request must log its `request_id`, initial and final tier, escalation reason, token counts, actual USD cost, and confidence score for SOX and SR 11-7 mo"
+  },
+  {
+    "chunk_id": "06_financial_risk_compliance#2",
+    "source": "06_financial_risk_compliance.md",
+    "text": "ason, token counts, actual USD cost, and confidence score for SOX and SR 11-7 model risk auditability.\n- **Ground-Truth Citations:** Claims derived from internal policy documents must be grounded in retrieved knowledge-base chunks with measurable semantic similarity."
+  },
+  {
+    "chunk_id": "07_distributed_consensus_raft#0",
+    "source": "07_distributed_consensus_raft.md",
+    "text": "# Distributed Consensus with the Raft Protocol\n\nRaft decomposes distributed consensus into three cleanly separated subproblems: Leader Election, Log Replication, and Safety."
+  },
+  {
+    "chunk_id": "07_distributed_consensus_raft#1",
+    "source": "07_distributed_consensus_raft.md",
+    "text": "ree cleanly separated subproblems: Leader Election, Log Replication, and Safety.\n## Leader Election\n- Nodes start as **Followers**. If a follower receives no `AppendEntries` heartbeat before its randomized election timeout (typically 150ms\u2013300ms), it transitions to **Candidate**, increments its current `term`, votes for itself, and sends `RequestVote` RPCs to peers.\n- A candidate wins the election if it receives votes from a strict majority (`floor(N/2) + 1`) of nodes in the cluster for that term. Randomized timeouts minimize split-vote livelocks."
+  },
+  {
+    "chunk_id": "07_distributed_consensus_raft#2",
+    "source": "07_distributed_consensus_raft.md",
+    "text": "## Log Replication & Safety\n- Only the **Leader** accepts client write commands, appends them to its local log, and replicates them via `AppendEntries` RPCs.\n- Once a majority of followers acknowledge an entry from the leader's current term, the entry is marked **committed** and applied to the state machine.\n- **Leader Completeness Property:** A candidate whose log is less up-to-date than a majority of voters cannot win an election (checked via `lastLogTerm` and `lastLogIndex`), guaranteeing com"
+  },
+  {
+    "chunk_id": "07_distributed_consensus_raft#3",
+    "source": "07_distributed_consensus_raft.md",
+    "text": "win an election (checked via `lastLogTerm` and `lastLogIndex`), guaranteeing committed entries are never lost across leader failovers."
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#0",
+    "source": "novacloud_ops_policy.md",
+    "text": "# NovaCloud Operations Policy & SLA Standards"
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#1",
+    "source": "novacloud_ops_policy.md",
+    "text": "## 1. Service Level Agreements (SLAs) & Incident Response\n- **Tier-0 Critical Production Outages (SEV-1):** Maximum acknowledgment time is **5 minutes**, mitigation/rollback SLA is **30 minutes**, and post-incident root-cause analysis (RCA) is mandatory within **24 hours**.\n- **High-Priority Degradation (SEV-2):** Maximum acknowledgment time is **15 minutes**, and resolution target is **4 hours**.\n- **Uptime Commitment:** NovaCloud Enterprise Control Plane guarantees **99.99% monthly availabilit"
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#2",
+    "source": "novacloud_ops_policy.md",
+    "text": "nt:** NovaCloud Enterprise Control Plane guarantees **99.99% monthly availability**, with automatic multi-region DNS failover triggered after **3 consecutive health-check failures** across 45 seconds."
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#3",
+    "source": "novacloud_ops_policy.md",
+    "text": "## 1.1 SLA Credit Schedule & Monthly Availability Credits\nIf monthly uptime falls below the **99.99%** commitment, eligible enterprise accounts receive the following monthly invoice credit schedule:\n- **99.0% \u2013 99.98% uptime:** **10%** monthly credit\n- **98.0% \u2013 98.99% uptime:** **25%** monthly credit\n- **< 98.0% uptime:** **50%** monthly credit"
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#4",
+    "source": "novacloud_ops_policy.md",
+    "text": "## 2. Deployment & Change Freeze Windows\n- **Production Deployment Freeze:** All non-emergency production deployments are frozen every **Friday 18:00 UTC through Monday 06:00 UTC**, and during the final **5 business days of each fiscal quarter**.\n- **Canary Rollout Requirement:** Every production service update must deploy to a **5% canary slice** for at least **20 minutes** with error rate `< 0.2%` and p99 latency `< 250ms` before promoting to 100% traffic.\n- **Emergency Hotfix Override:** Requ"
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#5",
+    "source": "novacloud_ops_policy.md",
+    "text": "< 250ms` before promoting to 100% traffic.\n- **Emergency Hotfix Override:** Requires dual sign-off from the On-Call Incident Commander and a Principal SRE, plus automated rollback hooks enabled."
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#6",
+    "source": "novacloud_ops_policy.md",
+    "text": "## 3. Backup, Recovery & Retention Policy\n- **Recovery Point Objective (RPO):** **5 minutes** for transactional PostgreSQL clusters via continuous WAL archiving; **1 hour** for analytical object buckets.\n- **Recovery Time Objective (RTO):** **15 minutes** for Tier-0 services.\n- **Retention:** Encrypted daily snapshots must be retained for **35 days**, and quarterly compliance snapshots for **7 years** under SOX and SOC 2 Type II controls."
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#7",
+    "source": "novacloud_ops_policy.md",
+    "text": "## 4. Compute Quotas & Autoscaling Guardrails\n- **CPU / Memory Reservation:** Production Kubernetes workloads must specify explicit `requests` and `limits`, maintaining at least **25% headroom** per availability zone for N+1 failover capacity.\n- **Scale-Down Cooldown:** Horizontal Pod Autoscalers on NovaCloud stateful proxies must enforce a **300-second** stabilization window to avoid connection-pool churn.\n- **API Cost & Rate Controls:** Unauthenticated burst traffic is capped at **120 requests"
+  },
+  {
+    "chunk_id": "novacloud_ops_policy#8",
+    "source": "novacloud_ops_policy.md",
+    "text": "ost & Rate Controls:** Unauthenticated burst traffic is capped at **120 requests/minute** per IP, while authenticated tenant LLM inference pipelines enforce per-request budget caps and automatic tier escalation only below **0.78 confidence**."
+  }
+]

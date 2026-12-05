@@ -1,0 +1,22 @@
+# Environment files & API keys (never commit secrets)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Python virtual environment, caches, and runtime telemetry DB
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/data/telemetry.db*
+
+# Frontend dependencies & build artifacts
+node_modules/
+frontend/dist/
+dist/
+
+# OS files
+.DS_Store
+Thumbs.db

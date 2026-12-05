@@ -1,0 +1,42 @@
+[
+  {
+    "name": "01_neuroroute_architecture.md",
+    "size": 1648,
+    "mtime_ns": 1796277165288061500
+  },
+  {
+    "name": "02_kubernetes_autoscaling.md",
+    "size": 1349,
+    "mtime_ns": 1796277169124832800
+  },
+  {
+    "name": "03_vector_databases_faiss.md",
+    "size": 1305,
+    "mtime_ns": 1796277170690657300
+  },
+  {
+    "name": "04_fastapi_async_patterns.md",
+    "size": 1149,
+    "mtime_ns": 1796277173240188100
+  },
+  {
+    "name": "05_llm_inference_optimization.md",
+    "size": 1209,
+    "mtime_ns": 1796277174450995100
+  },
+  {
+    "name": "06_financial_risk_compliance.md",
+    "size": 1174,
+    "mtime_ns": 1796277177391069400
+  },
+  {
+    "name": "07_distributed_consensus_raft.md",
+    "size": 1206,
+    "mtime_ns": 1796277180282284200
+  },
+  {
+    "name": "novacloud_ops_policy.md",
+    "size": 2745,
+    "mtime_ns": 1796448086335071700
+  }
+]

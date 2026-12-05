@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="nrStroke" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a5f3fc"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="nrCore" x1="96" y1="76" x2="160" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ecfeff"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <!-- Hexagonal Outer Router Frame -->
+  <polygon
+    points="128,18 222,72 222,184 128,238 34,184 34,72"
+    stroke="url(#nrStroke)"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <!-- Dynamic 3-Tier DAG Routing Branches -->
+  <path
+    d="M64 128 H94 C112 128 118 82 142 82 H188"
+    stroke="#67e8f9"
+    stroke-width="9"
+    stroke-linecap="round"
+  />
+  <path
+    d="M94 128 H192"
+    stroke="#a5f3fc"
+    stroke-width="10"
+    stroke-linecap="round"
+  />
+  <path
+    d="M94 128 C112 128 118 174 142 174 H188"
+    stroke="#38bdf8"
+    stroke-width="9"
+    stroke-linecap="round"
+  />
+  <!-- Input & Tier Terminal Nodes -->
+  <circle cx="64" cy="128" r="14" fill="url(#nrCore)" stroke="#083344" stroke-width="4"/>
+  <circle cx="190" cy="82" r="11" fill="#34d399"/>
+  <circle cx="194" cy="128" r="13" fill="#a5f3fc"/>
+  <circle cx="190" cy="174" r="11" fill="#818cf8"/>
+  <!-- Central Routing Core Bolt -->
+  <path
+    d="M133 102 L114 130 H129 L121 156 L142 126 H127 Z"
+    fill="url(#nrCore)"
+  />
+</svg>

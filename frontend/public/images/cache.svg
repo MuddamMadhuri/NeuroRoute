@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#0e2a47"/>
+      <stop offset="100%" stop-color="#0b1120"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="600" height="400" rx="24" fill="url(#g)"/>
+  <rect x="12" y="12" width="576" height="376" rx="18" fill="none" stroke="#1e293b" stroke-width="2"/>
+  <circle cx="300" cy="165" r="76" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6" opacity="0.45"/>
+  <circle cx="300" cy="165" r="56" fill="#081526" stroke="#22d3ee" stroke-width="3.5" filter="url(#glow)"/>
+  <path d="M312 122 L276 168 H302 L290 210 L326 162 H300 Z" fill="#22d3ee" filter="url(#glow)"/>
+  <text x="300" y="310" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="700" fill="#f8fafc">Semantic Cache (&lt;15ms)</text>
+  <text x="300" y="344" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" fill="#22d3ee">$0.00 Inference Cost · Zero Latency Hit</text>
+</svg>

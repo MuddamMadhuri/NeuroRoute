@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#0d2b3e"/>
+      <stop offset="100%" stop-color="#0b1120"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="600" height="400" rx="24" fill="url(#g)"/>
+  <rect x="12" y="12" width="576" height="376" rx="18" fill="none" stroke="#1e293b" stroke-width="2"/>
+  <g stroke="#2dd4bf" stroke-width="3.5" fill="none" filter="url(#glow)">
+    <path d="M135 165 H235 C270 165 280 112 325 112 H460"/>
+    <path d="M235 165 H460"/>
+    <path d="M235 165 C270 165 280 218 325 218 H460"/>
+  </g>
+  <circle cx="135" cy="165" r="13" fill="#22d3ee" filter="url(#glow)"/>
+  <circle cx="235" cy="165" r="18" fill="#0b1120" stroke="#2dd4bf" stroke-width="3.5" filter="url(#glow)"/>
+  <circle cx="460" cy="112" r="12" fill="#10b981" filter="url(#glow)"/>
+  <circle cx="460" cy="165" r="12" fill="#22d3ee" filter="url(#glow)"/>
+  <circle cx="460" cy="218" r="12" fill="#a78bfa" filter="url(#glow)"/>
+  <text x="300" y="310" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="700" fill="#f8fafc">MiniLM Router (&lt;35ms)</text>
+  <text x="300" y="344" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" fill="#2dd4bf">all-MiniLM-L6-v2 + LogisticRegression</text>
+</svg>
