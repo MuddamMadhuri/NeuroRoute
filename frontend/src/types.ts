@@ -3,8 +3,6 @@ export type NodeStatus = "pending" | "running" | "completed" | "escalated" | "sk
 
 export interface InferRequestPayload {
   query: string;
-  image_base64?: string | null;
-  image_mime_type?: string | null;
   max_budget_usd?: number | null;
   confidence_threshold: number;
   force_baseline: boolean;
@@ -16,7 +14,6 @@ export interface RoutingDecision {
   final_tier: TierName;
   requires_rag: boolean;
   requires_math_tool: boolean;
-  requires_vision: boolean;
   router_latency_ms: number;
   heuristics_triggered: string[];
 }

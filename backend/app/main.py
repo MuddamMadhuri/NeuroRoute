@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
+import traceback
 from typing import AsyncIterator, Optional
 
 from fastapi import Body, FastAPI, HTTPException, Query
@@ -122,6 +124,10 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         except (FileNotFoundError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logging.getLogger("neuroroute.api").exception("Benchmark run failed")
+            traceback.print_exc()
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     @app.get(
         "/v1/telemetry/summary",

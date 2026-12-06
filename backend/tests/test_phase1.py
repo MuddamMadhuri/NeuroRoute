@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 
 import httpx
@@ -111,12 +110,10 @@ async def test_tier_1_2_3_calls_with_mock_transport() -> None:
         assert r1.latency_ms >= 0.0
         assert r1.cost_usd == calculate_cost_usd("llama-3.1-8b-instant", 25, 12)
 
-        # Tier 2 -> Gemini gemini-3.6-flash (with optional multimodal base64 image)
-        sample_png_b64 = base64.b64encode(b"fake-image-bytes").decode("ascii")
+        # Tier 2 -> Gemini gemini-3.6-flash (RAG / tool query)
         r2 = await client.generate_for_tier(
             "tier_2_tool",
-            "Describe this chart.",
-            image_base64=f"data:image/png;base64,{sample_png_b64}",
+            "Summarize the NeuroRoute threshold policy.",
         )
         assert r2.provider == "gemini"
         assert r2.model == "gemini-3.6-flash"

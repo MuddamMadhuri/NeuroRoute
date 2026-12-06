@@ -146,3 +146,143 @@ def test_benchmark_run_endpoint_and_metrics(tmp_path: Path, monkeypatch) -> None
         assert diffs == {"easy", "medium", "hard"}
 
     get_settings.cache_clear()
+
+
+def test_benchmark_per_query_error_isolation(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza_test")
+    monkeypatch.setenv("SQLITE_DB_PATH", str(tmp_path / "bench_isolation.db"))
+    monkeypatch.setenv("TIER1_MODEL", "llama-3.1-8b-instant")
+    monkeypatch.setenv("TIER2_MODEL", "gemini-3.6-flash")
+    monkeypatch.setenv("TIER3_MODEL", "gemini-3.1-pro")
+    monkeypatch.setenv("VERIFIER_MODEL", "llama-3.3-70b-versatile")
+
+    get_settings.cache_clear()
+    call_counter = {"n": 0}
+
+    def flaky_handler(request: httpx.Request) -> httpx.Response:
+        call_counter["n"] += 1
+        # Fail the first query on both primary and fallback, succeed on subsequent queries
+        if call_counter["n"] <= 4:
+            return httpx.Response(500, json={"error": "simulated transient failure"})
+
+        url = str(request.url)
+        if "api.groq.com" in url:
+            body = json.loads(request.content.decode("utf-8"))
+            if body.get("model") == "llama-3.3-70b-versatile":
+                return httpx.Response(
+                    200,
+                    json={
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(
+                                        {"score": 0.92, "verdict": "pass", "reason": "ok"}
+                                    )
+                                },
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {"prompt_tokens": 80, "completion_tokens": 16},
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": "Verified answer."}, "finish_reason": "stop"}
+                    ],
+                    "usage": {"prompt_tokens": 20, "completion_tokens": 10},
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": "Verified Gemini answer."}]}, "finishReason": "STOP"}
+                ],
+                "usageMetadata": {"promptTokenCount": 90, "candidatesTokenCount": 25},
+            },
+        )
+
+    app = create_app()
+    with TestClient(app) as client:
+        app.state.llm_client._client = httpx.AsyncClient(
+            transport=httpx.MockTransport(flaky_handler)
+        )
+        resp = client.post("/v1/benchmark/run?limit=3", json={"confidence_threshold": 0.78})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert 1 <= data["queries_evaluated"] < 3
+
+    get_settings.cache_clear()
+
+
+def test_benchmark_rate_limit_single_retry(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza_test")
+    monkeypatch.setenv("SQLITE_DB_PATH", str(tmp_path / "bench_retry.db"))
+    monkeypatch.setenv("TIER1_MODEL", "llama-3.1-8b-instant")
+    monkeypatch.setenv("TIER2_MODEL", "gemini-3.6-flash")
+    monkeypatch.setenv("TIER3_MODEL", "gemini-3.1-pro")
+    monkeypatch.setenv("VERIFIER_MODEL", "llama-3.3-70b-versatile")
+
+    get_settings.cache_clear()
+    calls = {"n": 0}
+
+    def rate_limit_then_ok(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        # First call & fallback fail with 429, triggering single 3s retry which then succeeds
+        if calls["n"] <= 2:
+            return httpx.Response(429, json={"error": {"message": "rate limit exceeded"}})
+
+        url = str(request.url)
+        if "api.groq.com" in url:
+            body = json.loads(request.content.decode("utf-8"))
+            if body.get("model") == "llama-3.3-70b-versatile":
+                return httpx.Response(
+                    200,
+                    json={
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(
+                                        {"score": 0.94, "verdict": "pass", "reason": "ok"}
+                                    )
+                                },
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {"prompt_tokens": 80, "completion_tokens": 16},
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": "Paris is the capital of France."}, "finish_reason": "stop"}
+                    ],
+                    "usage": {"prompt_tokens": 20, "completion_tokens": 10},
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": "Verified Gemini answer."}]}, "finishReason": "STOP"}
+                ],
+                "usageMetadata": {"promptTokenCount": 90, "candidatesTokenCount": 25},
+            },
+        )
+
+    app = create_app()
+    with TestClient(app) as client:
+        app.state.llm_client._client = httpx.AsyncClient(
+            transport=httpx.MockTransport(rate_limit_then_ok)
+        )
+        resp = client.post("/v1/benchmark/run?limit=1", json={"confidence_threshold": 0.78})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["queries_evaluated"] == 1
+
+    get_settings.cache_clear()

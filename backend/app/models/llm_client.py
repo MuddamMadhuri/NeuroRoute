@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import time
 from typing import Any, Dict, Optional
 
@@ -32,19 +31,6 @@ class LLMAPIError(LLMClientError):
         self.status_code = status_code
 
 
-def _strip_data_url_prefix(
-    image_base64: str,
-    image_mime_type: Optional[str] = None,
-) -> tuple[str, str]:
-    """Extract (mime_type, raw_base64) from either a raw base64 string or data URL."""
-    cleaned = image_base64.strip()
-    if cleaned.startswith("data:") and ";base64," in cleaned:
-        header, payload = cleaned.split(";base64,", 1)
-        mime_type = (image_mime_type or header[5:] or "image/png").strip()
-        return mime_type, payload.strip()
-    return (image_mime_type or "image/png").strip(), cleaned
-
-
 class UnifiedLLMClient:
     """Async client supporting Groq and Gemini APIs via a shared httpx.AsyncClient."""
 
@@ -71,8 +57,6 @@ class UnifiedLLMClient:
         prompt: str,
         *,
         system_prompt: Optional[str] = None,
-        image_base64: Optional[str] = None,
-        image_mime_type: Optional[str] = None,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
     ) -> LLMResponse:
@@ -81,10 +65,7 @@ class UnifiedLLMClient:
             raise ValueError(f"Unknown tier '{tier}'. Expected one of {list(self.tier_configs)}.")
 
         tier_cfg = self.tier_configs[tier]
-        requires_vision = bool(image_base64)
-        provider, model = resolve_provider_and_model(
-            tier_cfg, self.settings, requires_vision=requires_vision
-        )
+        provider, model = resolve_provider_and_model(tier_cfg, self.settings)
         effective_system = system_prompt if system_prompt is not None else tier_cfg.system_prompt
         effective_temp = temperature if temperature is not None else tier_cfg.temperature
         effective_max_tokens = max_tokens if max_tokens is not None else tier_cfg.max_tokens
@@ -96,8 +77,6 @@ class UnifiedLLMClient:
                 prompt=prompt,
                 tier=tier,
                 system_prompt=effective_system,
-                image_base64=image_base64,
-                image_mime_type=image_mime_type,
                 temperature=effective_temp,
                 max_tokens=effective_max_tokens,
             )
@@ -109,7 +88,6 @@ class UnifiedLLMClient:
                 fb_provider
                 and fb_model
                 and (fb_provider != provider or fb_model != model)
-                and not (requires_vision and fb_provider != "gemini")
             ):
                 fb_key_ok = (
                     self.settings.has_groq_key
@@ -123,8 +101,6 @@ class UnifiedLLMClient:
                         prompt=prompt,
                         tier=tier,
                         system_prompt=effective_system,
-                        image_base64=image_base64,
-                        image_mime_type=image_mime_type,
                         temperature=effective_temp,
                         max_tokens=effective_max_tokens,
                     )
@@ -145,8 +121,6 @@ class UnifiedLLMClient:
         prompt: str,
         tier: Optional[str] = None,
         system_prompt: Optional[str] = None,
-        image_base64: Optional[str] = None,
-        image_mime_type: Optional[str] = None,
         temperature: float = 0.2,
         max_tokens: int = 1024,
     ) -> LLMResponse:
@@ -166,8 +140,6 @@ class UnifiedLLMClient:
                 prompt=prompt,
                 tier=tier,
                 system_prompt=system_prompt,
-                image_base64=image_base64,
-                image_mime_type=image_mime_type,
                 temperature=temperature,
                 max_tokens=max_tokens,
             )
@@ -258,8 +230,6 @@ class UnifiedLLMClient:
         prompt: str,
         tier: Optional[str],
         system_prompt: Optional[str],
-        image_base64: Optional[str],
-        image_mime_type: Optional[str],
         temperature: float,
         max_tokens: int,
     ) -> LLMResponse:
@@ -269,11 +239,6 @@ class UnifiedLLMClient:
             )
 
         parts: list[Dict[str, Any]] = [{"text": prompt}]
-        if image_base64:
-            mime_type, raw_b64 = _strip_data_url_prefix(image_base64, image_mime_type)
-            # Validate base64 cleanly before dispatching
-            base64.b64decode(raw_b64, validate=True)
-            parts.append({"inline_data": {"mime_type": mime_type, "data": raw_b64}})
 
         payload: Dict[str, Any] = {
             "contents": [{"role": "user", "parts": parts}],
@@ -291,17 +256,18 @@ class UnifiedLLMClient:
             "Content-Type": "application/json",
         }
 
+        gemini_timeout = self.settings.gemini_timeout_seconds
         t0 = time.perf_counter()
         try:
             response = await self._client.post(
                 url,
                 json=payload,
                 headers=headers,
-                timeout=self.settings.fallback_timeout_seconds,
+                timeout=gemini_timeout,
             )
         except httpx.TimeoutException as exc:
             raise LLMAPIError(
-                f"Gemini request timeout (> {self.settings.fallback_timeout_seconds}s) for '{model}': {exc}",
+                f"Gemini request timeout (> {gemini_timeout}s) for '{model}': {exc}",
                 status_code=504,
             ) from exc
         except httpx.HTTPError as exc:

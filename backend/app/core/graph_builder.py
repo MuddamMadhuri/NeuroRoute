@@ -148,20 +148,6 @@ def build_execution_dag(
         )
         tool_node_ids.append("math_sandbox")
 
-    if decision.requires_vision:
-        nodes.append(
-            GraphNode(
-                id="tool_vision",
-                label="Vision Preprocessor",
-                kind="tool_vision",
-                status="pending",
-            )
-        )
-        edges.append(
-            GraphEdge(id="e-router-vision", source="router", target="tool_vision", label="vision")
-        )
-        tool_node_ids.append("tool_vision")
-
     tier = decision.initial_tier
     llm_node_id = "llm_0"
     nodes.append(

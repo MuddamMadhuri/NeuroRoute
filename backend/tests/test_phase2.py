@@ -15,7 +15,6 @@ from app.core.graph_builder import append_escalation_nodes, build_execution_dag
 from app.main import create_app
 from app.tools.math_sandbox import evaluate_math_query
 from app.tools.rag_retriever import RAGRetriever
-from app.tools.vision_handler import process_image_base64
 
 
 @pytest.fixture(scope="module")
@@ -90,18 +89,6 @@ def test_math_sandbox_evaluation_and_safety() -> None:
     bad = evaluate_math_query("__import__('os').system('echo pwned')")
     assert not bad.success
     assert bad.error is not None
-
-
-def test_vision_handler_validation() -> None:
-    png_bytes = b"\x89PNG\r\n\x1a\nfakepngpayload"
-    b64 = base64.b64encode(png_bytes).decode("ascii")
-    payload = process_image_base64(b64)
-    assert payload.valid
-    assert payload.mime_type == "image/png"
-    assert payload.byte_size == len(png_bytes)
-
-    bad = process_image_base64("not-valid-base64!!!")
-    assert not bad.valid
 
 
 def test_dynamic_dag_builder_and_escalation(shared_embedder: SentenceTransformer) -> None:

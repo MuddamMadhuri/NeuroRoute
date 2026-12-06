@@ -274,56 +274,6 @@ def test_http_infer_and_telemetry_endpoints(tmp_path: Path, monkeypatch) -> None
 
 
 @pytest.mark.asyncio
-async def test_multimodal_raw_base64_and_mime_type(tmp_path: Path) -> None:
-    import base64
-
-    captured_gemini_bodies: list[dict] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if "generativelanguage.googleapis.com" in str(request.url):
-            body = json.loads(request.content.decode("utf-8"))
-            captured_gemini_bodies.append(body)
-            return httpx.Response(
-                200,
-                json={
-                    "candidates": [
-                        {
-                            "content": {
-                                "parts": [
-                                    {"text": "The attached image shows a green status indicator."}
-                                ]
-                            },
-                            "finishReason": "STOP",
-                        }
-                    ],
-                    "usageMetadata": {"promptTokenCount": 310, "candidatesTokenCount": 12},
-                },
-            )
-        return httpx.Response(404, json={"error": "unexpected"})
-
-    executor = _build_mock_executor(tmp_path, handler)
-    try:
-        raw_b64 = base64.b64encode(b"\xff\xd8\xff\xe0fake-jpeg-payload").decode("ascii")
-        res = await executor.execute(
-            InferRequest(
-                query="Describe what is shown in this attached image.",
-                image_base64=raw_b64,
-                image_mime_type="image/jpeg",
-            )
-        )
-        assert res.routing_decision.requires_vision is True
-        assert res.routing_decision.initial_tier == "tier_2_tool"
-        assert len(captured_gemini_bodies) == 1
-        parts = captured_gemini_bodies[0]["contents"][0]["parts"]
-        assert any(
-            p.get("inline_data") == {"mime_type": "image/jpeg", "data": raw_b64}
-            for p in parts
-        )
-    finally:
-        await executor.llm_client._client.aclose()
-
-
-@pytest.mark.asyncio
 async def test_novacloud_policy_rag_and_refusal_cap(tmp_path: Path) -> None:
     # Verify novacloud_ops_policy.md is indexed and refusal/hedging caps confidence <= 0.45
     def handler(request: httpx.Request) -> httpx.Response:
@@ -422,5 +372,49 @@ async def test_novacloud_policy_rag_and_refusal_cap(tmp_path: Path) -> None:
         assert sla_nodes["math_sandbox"].status == "completed"
         assert sla_nodes["math_sandbox"].metadata["result"] == "3000"
         assert sla_res.metrics.confidence_score >= 0.90
+    finally:
+        await executor.llm_client._client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_identity_prompt_and_short_query_no_escalation(tmp_path: Path) -> None:
+    from app.models.tiers import NEUROROUTE_IDENTITY_PROMPT, get_tier_configs
+
+    captured_system_prompts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        messages = body.get("messages") or []
+        if messages and messages[0].get("role") == "system":
+            captured_system_prompts.append(messages[0]["content"])
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": "Hi! I am NeuroRoute, a self-optimizing AI inference assistant."
+                        },
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 35, "completion_tokens": 14},
+            },
+        )
+
+    executor = _build_mock_executor(tmp_path, handler)
+    try:
+        tier_cfgs = get_tier_configs(executor.settings)
+        for t_name in ("tier_1_fast", "tier_2_tool", "tier_3_deep"):
+            assert NEUROROUTE_IDENTITY_PROMPT in tier_cfgs[t_name].system_prompt
+
+        for q in ("hi", "who are you", "who are u"):
+            res = await executor.execute(InferRequest(query=q))
+            assert res.routing_decision.initial_tier == "tier_1_fast"
+            assert res.routing_decision.final_tier == "tier_1_fast"
+            assert res.metrics.escalated is False
+            assert res.metrics.confidence_score >= 0.78
+        assert captured_system_prompts
+        assert all(NEUROROUTE_IDENTITY_PROMPT in sp for sp in captured_system_prompts)
     finally:
         await executor.llm_client._client.aclose()

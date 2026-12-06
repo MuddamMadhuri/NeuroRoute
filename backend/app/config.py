@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     max_budget_usd: float = 0.10
     request_timeout_seconds: float = 60.0
     fallback_timeout_seconds: float = 12.0
+    gemini_timeout_seconds: float = 45.0
     semantic_cache_max_entries: int = 200
     semantic_cache_threshold: float = 0.94
 

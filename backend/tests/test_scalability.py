@@ -206,3 +206,33 @@ async def test_provider_fallback_on_429_and_timeout(tmp_path: Path) -> None:
         assert "timeout" in (llm_node_2.metadata["primary_error"] or "").lower()
     finally:
         await executor.llm_client._client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_gemini_timeout_is_45_seconds(tmp_path: Path) -> None:
+    recorded_timeouts: list[object] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        recorded_timeouts.append(request.extensions.get("timeout"))
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": "Policy summarized cleanly."}]}, "finishReason": "STOP"}
+                ],
+                "usageMetadata": {"promptTokenCount": 120, "candidatesTokenCount": 12},
+            },
+        )
+
+    executor = _build_executor_with_cache(tmp_path, handler)
+    try:
+        await executor.llm_client.generate_for_tier(
+            "tier_2_tool",
+            "Summarize the NeuroRoute threshold policy.",
+        )
+        assert len(recorded_timeouts) == 1
+        timeout_cfg = recorded_timeouts[0]
+        assert isinstance(timeout_cfg, dict)
+        assert timeout_cfg.get("read") == 45.0
+    finally:
+        await executor.llm_client._client.aclose()

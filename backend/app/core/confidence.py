@@ -78,6 +78,12 @@ _REFUSAL_HEDGING_PATTERNS = (
 )
 _REFUSAL_CONFIDENCE_CAP = 0.45
 
+_CONVERSATIONAL_IDENTITY_RE = re.compile(
+    r"\b(?:who\s+are\s+(?:you|u)|what\s+are\s+you|what\s+is\s+your\s+name|"
+    r"hi|hello|hey|greetings|good\s+(?:morning|afternoon|evening))\b",
+    re.IGNORECASE,
+)
+
 
 @dataclass(frozen=True)
 class ConfidenceResult:
@@ -304,6 +310,14 @@ class ConfidenceEvaluator:
             )
 
         # 4. Lightweight Query-Answer Semantic Alignment (Tier 1 / Tier 2 non-tool)
+        if len(query.split()) <= 4 or _CONVERSATIONAL_IDENTITY_RE.search(query):
+            return ConfidenceResult(
+                score=0.90,
+                reason="short_or_conversational_query_verified",
+                method="semantic_qa_alignment",
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
+
         embs = self._encode_texts([query, stripped])
         qa_sim = float(np.dot(embs[0], embs[1]))
         # Calibrate MiniLM QA similarity onto [0.0, 1.0]

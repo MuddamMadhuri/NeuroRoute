@@ -15,7 +15,6 @@ NodeKind = Literal[
     "router",
     "tool_rag",
     "tool_math",
-    "tool_vision",
     "llm_tier_1",
     "llm_tier_2",
     "llm_tier_3",
@@ -29,13 +28,6 @@ class InferRequest(BaseModel):
     """Incoming inference request payload for POST /v1/infer."""
 
     query: str = Field(..., min_length=1, description="User query to route and execute.")
-    image_base64: Optional[str] = Field(
-        default=None, description="Optional base64-encoded image (or data URL) for multimodal queries."
-    )
-    image_mime_type: Optional[str] = Field(
-        default=None,
-        description="Optional MIME type (e.g. 'image/png', 'image/jpeg') when sending raw base64.",
-    )
     max_budget_usd: Optional[float] = Field(
         default=None, ge=0.0, description="Optional soft budget cap in USD for execution."
     )
@@ -56,7 +48,6 @@ class RoutingDecision(BaseModel):
     final_tier: TierName
     requires_rag: bool = False
     requires_math_tool: bool = False
-    requires_vision: bool = False
     router_latency_ms: float = Field(..., ge=0.0)
     heuristics_triggered: List[str] = Field(default_factory=list)
 

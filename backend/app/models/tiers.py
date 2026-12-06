@@ -26,6 +26,12 @@ class TierConfig:
 
 TIER_ORDER: tuple[TierName, ...] = ("tier_1_fast", "tier_2_tool", "tier_3_deep")
 
+NEUROROUTE_IDENTITY_PROMPT = (
+    "You are NeuroRoute, a self-optimizing multi-tier AI inference assistant. "
+    "Never claim to be ChatGPT or OpenAI; if asked who you are, briefly introduce "
+    "yourself as NeuroRoute."
+)
+
 
 def next_tier(current: TierName) -> Optional[TierName]:
     """Return the next higher tier, or None if already at Tier 3."""
@@ -54,9 +60,10 @@ def get_tier_configs(settings: Settings) -> Dict[str, TierConfig]:
             temperature=0.2,
             max_tokens=512,
             system_prompt=(
-                "You are NeuroRoute Tier 1 (Fast Path). Answer concisely, accurately, "
-                "and directly. If a question cannot be answered reliably from general "
-                "knowledge without guessing, explicitly state what is missing."
+                f"{NEUROROUTE_IDENTITY_PROMPT} "
+                "You are currently operating on Tier 1 (Fast Path). Answer concisely, "
+                "accurately, and directly. If a question cannot be answered reliably from "
+                "general knowledge without guessing, explicitly state what is missing."
             ),
             description="Easy / Fast Path low-latency inference",
         ),
@@ -69,11 +76,12 @@ def get_tier_configs(settings: Settings) -> Dict[str, TierConfig]:
             temperature=0.2,
             max_tokens=1024,
             system_prompt=(
-                "You are NeuroRoute Tier 2 (Tool & RAG Reasoning). Synthesize any "
-                "provided retrieved context, verified math outputs, or visual details "
+                f"{NEUROROUTE_IDENTITY_PROMPT} "
+                "You are currently operating on Tier 2 (Tool & RAG Reasoning). Synthesize any "
+                "provided retrieved context or verified math outputs "
                 "faithfully without inventing unsupported facts."
             ),
-            description="Moderate / RAG, Math Sandbox, and Multimodal inference",
+            description="Moderate / RAG and Math Sandbox inference",
         ),
         "tier_3_deep": TierConfig(
             name="tier_3_deep",
@@ -84,7 +92,8 @@ def get_tier_configs(settings: Settings) -> Dict[str, TierConfig]:
             temperature=0.1,
             max_tokens=4096,
             system_prompt=(
-                "You are NeuroRoute Tier 3 (Deep Reasoning). Provide a rigorous, "
+                f"{NEUROROUTE_IDENTITY_PROMPT} "
+                "You are currently operating on Tier 3 (Deep Reasoning). Provide a rigorous, "
                 "well-structured, high-accuracy response grounded in all available "
                 "evidence and explicit step-by-step verification."
             ),
@@ -110,17 +119,9 @@ def get_tier_configs(settings: Settings) -> Dict[str, TierConfig]:
 
 
 def resolve_provider_and_model(
-    tier_cfg: TierConfig, settings: Settings, requires_vision: bool = False
+    tier_cfg: TierConfig, settings: Settings
 ) -> tuple[ProviderName, str]:
-    """Select active provider/model, falling back if primary key is missing or vision is needed."""
-    if requires_vision:
-        if settings.has_gemini_key:
-            model = tier_cfg.model if tier_cfg.provider == "gemini" else (
-                tier_cfg.fallback_model if tier_cfg.fallback_provider == "gemini" else "gemini-3.6-flash"
-            )
-            return "gemini", model
-        # Keep primary if Gemini key isn't present so MissingAPIKeyError clearly names Gemini
-        return "gemini", "gemini-3.6-flash"
+    """Select active provider/model, falling back if primary key is missing."""
 
     primary_available = (
         settings.has_groq_key if tier_cfg.provider == "groq" else settings.has_gemini_key

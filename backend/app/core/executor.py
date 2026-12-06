@@ -31,7 +31,6 @@ from app.schemas import (
 from app.telemetry.tracker import TelemetryTracker
 from app.tools.math_sandbox import MathResult, evaluate_math_query
 from app.tools.rag_retriever import RAGRetriever, RetrievedChunk
-from app.tools.vision_handler import process_image_base64
 
 logger = logging.getLogger("neuroroute.executor")
 
@@ -110,12 +109,11 @@ class InferenceExecutor:
         req_t0 = time.perf_counter()
         request_id = str(uuid.uuid4())
 
-        # 0. Semantic Cache lookup BEFORE Complexity Router (bypassed on baseline or image inputs)
+        # 0. Semantic Cache lookup BEFORE Complexity Router (bypassed on baseline)
         if (
             use_cache
             and self.semantic_cache is not None
             and not request.force_baseline
-            and not request.image_base64
         ):
             hit = self.semantic_cache.lookup(request.query)
             if hit is not None:
@@ -147,7 +145,6 @@ class InferenceExecutor:
                         final_tier=entry.tier_used,
                         requires_rag=False,
                         requires_math_tool=False,
-                        requires_vision=False,
                         router_latency_ms=0.0,
                         heuristics_triggered=["semantic_cache_hit"],
                     ),
@@ -178,18 +175,15 @@ class InferenceExecutor:
         # 1. Sub-30ms complexity estimation
         decision = self.complexity_estimator.estimate(
             request.query,
-            has_image=bool(request.image_base64),
             force_baseline=request.force_baseline,
         )
 
         # 2. Build dynamic DAG
         graph = build_execution_dag(decision, force_baseline=request.force_baseline)
 
-        # 3. Execute required tool nodes (skipped in Fixed Tier-3 Baseline unless vision input)
+        # 3. Execute required tool nodes (skipped in Fixed Tier-3 Baseline)
         rag_chunks: list[RetrievedChunk] = []
         math_result: Optional[MathResult] = None
-        validated_image_b64: Optional[str] = None
-        validated_image_mime: Optional[str] = None
 
         if not request.force_baseline:
             if decision.requires_rag:
@@ -238,24 +232,6 @@ class InferenceExecutor:
                     math_result.error,
                 )
 
-        if request.image_base64:
-            vision_res = process_image_base64(
-                request.image_base64,
-                image_mime_type=request.image_mime_type,
-            )
-            if not vision_res.valid:
-                raise ValueError(vision_res.error or "Invalid image_base64 payload.")
-            validated_image_b64 = vision_res.raw_base64
-            validated_image_mime = vision_res.mime_type
-            if not request.force_baseline and decision.requires_vision:
-                v_node = _find_node(graph, "tool_vision")
-                v_node.status = "completed"
-                v_node.latency_ms = vision_res.latency_ms
-                v_node.metadata = {
-                    "mime_type": vision_res.mime_type,
-                    "byte_size": vision_res.byte_size,
-                }
-
         augmented_prompt = _compose_augmented_prompt(request.query, rag_chunks, math_result)
 
         # 4. Execute LLM + confidence check + automatic escalation loop
@@ -281,8 +257,6 @@ class InferenceExecutor:
             llm_resp = await self.llm_client.generate_for_tier(
                 current_tier,
                 augmented_prompt,
-                image_base64=validated_image_b64,
-                image_mime_type=validated_image_mime,
             )
             last_llm_resp = llm_resp
 
@@ -414,12 +388,11 @@ class InferenceExecutor:
             ),
         )
 
-        # Store in semantic cache only when confidence passes threshold (and non-baseline/non-vision)
+        # Store in semantic cache only when confidence passes threshold (and non-baseline)
         if (
             use_cache
             and self.semantic_cache is not None
             and not request.force_baseline
-            and not request.image_base64
             and final_confidence_score >= request.confidence_threshold
         ):
             self.semantic_cache.store(

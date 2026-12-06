@@ -8,9 +8,7 @@ import {
   Activity01Icon,
   ChartHistogramIcon,
   CpuIcon,
-  Delete02Icon,
   Home01Icon,
-  ImageAdd01Icon,
   PlayIcon,
   RefreshIcon,
   Shield01Icon,
@@ -22,6 +20,7 @@ import { BenchmarkCharts } from "./components/BenchmarkCharts";
 import { ExecutionGraph } from "./components/ExecutionGraph";
 import { HomePage } from "./components/HomePage";
 import { TelemetryBar } from "./components/TelemetryBar";
+import StarBorder from "./StarBorder";
 import type {
   BenchmarkRunResponse,
   HealthResponse,
@@ -64,10 +63,6 @@ export default function App() {
 
   // Tab 1: Live Inference state
   const [query, setQuery] = useState<string>("");
-  const [imageBase64, setImageBase64] = useState<string | null>(null);
-  const [imageMimeType, setImageMimeType] = useState<string | null>(null);
-  const [imageName, setImageName] = useState<string | null>(null);
-  const [imageReading, setImageReading] = useState<boolean>(false);
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.78);
   const [maxBudget, setMaxBudget] = useState<string>("");
   const [forceBaseline, setForceBaseline] = useState<boolean>(false);
@@ -95,46 +90,15 @@ export default function App() {
     void refreshHeaderStats();
   }, [refreshHeaderStats]);
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImageReading(true);
-    setInferError(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        const match = reader.result.match(/^data:([^;]+);base64,(.*)$/);
-        if (match) {
-          setImageMimeType(match[1] || file.type || "image/png");
-          setImageBase64(match[2]);
-        } else {
-          const commaIdx = reader.result.indexOf(",");
-          setImageMimeType(file.type || "image/png");
-          setImageBase64(commaIdx >= 0 ? reader.result.slice(commaIdx + 1) : reader.result);
-        }
-        setImageName(file.name);
-      }
-      setImageReading(false);
-    };
-    reader.onerror = () => {
-      setImageReading(false);
-      setInferError("Failed to read the selected image file.");
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  };
-
   const handleInferSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!query.trim() || imageReading) return;
+    if (!query.trim()) return;
     setInferLoading(true);
     setInferError(null);
     try {
       const parsedBudget = maxBudget.trim() ? Number(maxBudget) : null;
       const res = await runInfer({
         query: query.trim(),
-        image_base64: imageBase64,
-        image_mime_type: imageBase64 ? imageMimeType : null,
         max_budget_usd:
           parsedBudget !== null && !Number.isNaN(parsedBudget) ? parsedBudget : null,
         confidence_threshold: confidenceThreshold,
@@ -248,42 +212,84 @@ export default function App() {
 
         {/* Tabs */}
         <div className="mx-auto flex max-w-7xl items-center gap-2.5 px-4 pb-2.5 sm:px-6">
-          <button
-            type="button"
+          <StarBorder
             onClick={() => setActiveTab("home")}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "home"
-                ? "border-teal-400/50 bg-teal-500/15 text-teal-300"
-                : "border-slate-800 bg-[#0b1120] text-slate-400 hover:border-cyan-500/50 hover:text-slate-200"
-            }`}
+            color="#2dd4bf"
+            trailColor="#22d3ee"
+            backgroundColor={activeTab === "home" ? "rgba(20, 184, 166, 0.16)" : "#0b1120"}
+            borderColor={
+              activeTab === "home" ? "rgba(45, 212, 191, 0.45)" : "rgba(30, 41, 59, 0.9)"
+            }
+            textColor={activeTab === "home" ? "#5eead4" : "#94a3b8"}
+            duration={4}
+            direction="clockwise"
+            stars={1}
+            trailLength={0.3}
+            thickness={1}
+            radius={9}
+            glow={0.6}
+            hover="lap"
+            sparkle={false}
+            clickPulse
+            theme="dark"
+            className="text-xs font-semibold"
+            style={{ padding: "0.4rem 0.85rem" }}
           >
             <HugeiconsIcon icon={Home01Icon} size={14} />
             Overview
-          </button>
-          <button
-            type="button"
+          </StarBorder>
+          <StarBorder
             onClick={() => setActiveTab("infer")}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "infer"
-                ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-300"
-                : "border-slate-800 bg-[#0b1120] text-slate-400 hover:border-cyan-500/50 hover:text-slate-200"
-            }`}
+            color="#22d3ee"
+            trailColor="#38bdf8"
+            backgroundColor={activeTab === "infer" ? "rgba(6, 182, 212, 0.16)" : "#0b1120"}
+            borderColor={
+              activeTab === "infer" ? "rgba(34, 211, 238, 0.45)" : "rgba(30, 41, 59, 0.9)"
+            }
+            textColor={activeTab === "infer" ? "#67e8f9" : "#94a3b8"}
+            duration={4}
+            direction="clockwise"
+            stars={1}
+            trailLength={0.3}
+            thickness={1}
+            radius={9}
+            glow={0.6}
+            hover="lap"
+            sparkle={false}
+            clickPulse
+            theme="dark"
+            className="text-xs font-semibold"
+            style={{ padding: "0.4rem 0.85rem" }}
           >
             <HugeiconsIcon icon={Activity01Icon} size={14} />
             Live Inference
-          </button>
-          <button
-            type="button"
+          </StarBorder>
+          <StarBorder
             onClick={() => setActiveTab("benchmark")}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "benchmark"
-                ? "border-violet-400/50 bg-violet-500/15 text-violet-300"
-                : "border-slate-800 bg-[#0b1120] text-slate-400 hover:border-cyan-500/50 hover:text-slate-200"
-            }`}
+            color="#a78bfa"
+            trailColor="#818cf8"
+            backgroundColor={activeTab === "benchmark" ? "rgba(139, 92, 246, 0.16)" : "#0b1120"}
+            borderColor={
+              activeTab === "benchmark" ? "rgba(167, 139, 250, 0.45)" : "rgba(30, 41, 59, 0.9)"
+            }
+            textColor={activeTab === "benchmark" ? "#c4b5fd" : "#94a3b8"}
+            duration={4}
+            direction="clockwise"
+            stars={1}
+            trailLength={0.3}
+            thickness={1}
+            radius={9}
+            glow={0.6}
+            hover="lap"
+            sparkle={false}
+            clickPulse
+            theme="dark"
+            className="text-xs font-semibold"
+            style={{ padding: "0.4rem 0.85rem" }}
           >
             <HugeiconsIcon icon={ChartHistogramIcon} size={14} />
             Benchmark Mode
-          </button>
+          </StarBorder>
         </div>
       </header>
 
@@ -327,7 +333,7 @@ export default function App() {
                 className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
               />
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-4 items-center">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3 items-center">
                 {/* Confidence Threshold Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -363,43 +369,6 @@ export default function App() {
                   />
                 </div>
 
-                {/* Optional Image Upload */}
-                <div className="flex items-center gap-2">
-                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs text-slate-200 hover:border-cyan-500/50">
-                    <HugeiconsIcon icon={ImageAdd01Icon} size={16} className="text-cyan-400" />
-                    <span className="truncate max-w-[130px]">
-                      {imageReading ? "Reading..." : imageName ? imageName : "Attach Image"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      className="hidden"
-                    />
-                  </label>
-                  {imageBase64 && (
-                    <>
-                      <img
-                        src={`data:${imageMimeType ?? "image/png"};base64,${imageBase64}`}
-                        alt={imageName ?? "Attached preview"}
-                        className="h-7 w-7 rounded border border-cyan-500/40 object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setImageBase64(null);
-                          setImageMimeType(null);
-                          setImageName(null);
-                        }}
-                        className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
-                        title="Remove image"
-                      >
-                        <HugeiconsIcon icon={Delete02Icon} size={14} />
-                      </button>
-                    </>
-                  )}
-                </div>
-
                 {/* Force Baseline + Submit */}
                 <div className="flex items-center justify-between gap-3 md:justify-end">
                   <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
@@ -412,14 +381,30 @@ export default function App() {
                     <span>Force Baseline</span>
                   </label>
 
-                  <button
+                  <StarBorder
                     type="submit"
-                    disabled={inferLoading || imageReading || !query.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-all hover:from-cyan-400 hover:to-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={inferLoading || !query.trim()}
+                    color="#22d3ee"
+                    trailColor="#60a5fa"
+                    backgroundColor="#0c1b2e"
+                    borderColor="rgba(34, 211, 238, 0.35)"
+                    duration={4}
+                    direction="clockwise"
+                    stars={1}
+                    trailLength={0.3}
+                    thickness={1}
+                    radius={12}
+                    glow={0.6}
+                    hover="lap"
+                    sparkle={false}
+                    clickPulse
+                    theme="dark"
+                    className="text-xs font-semibold"
+                    style={{ padding: "0.55rem 1.15rem" }}
                   >
                     <HugeiconsIcon icon={PlayIcon} size={14} />
                     {inferLoading ? "Routing..." : "Execute"}
-                  </button>
+                  </StarBorder>
                 </div>
               </div>
             </form>
@@ -547,22 +532,54 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
+                <StarBorder
                   disabled={benchLoading}
                   onClick={() => void handleRunBenchmark(10)}
-                  className="rounded-xl border border-cyan-500/40 bg-[#0b1828] px-4 py-2 text-xs font-semibold text-cyan-200 transition-colors hover:border-cyan-400 hover:bg-cyan-950/50 disabled:cursor-not-allowed disabled:opacity-50"
+                  color="#22d3ee"
+                  trailColor="#38bdf8"
+                  backgroundColor="#0b1828"
+                  borderColor="rgba(34, 211, 238, 0.35)"
+                  textColor="#a5f3fc"
+                  duration={4}
+                  direction="clockwise"
+                  stars={1}
+                  trailLength={0.3}
+                  thickness={1}
+                  radius={12}
+                  glow={0.6}
+                  hover="lap"
+                  sparkle={false}
+                  clickPulse
+                  theme="dark"
+                  className="text-xs font-semibold"
+                  style={{ padding: "0.55rem 1rem" }}
                 >
                   {benchLoading && benchLimit === 10 ? "Running 10..." : "Quick Run (10 Queries)"}
-                </button>
-                <button
-                  type="button"
+                </StarBorder>
+                <StarBorder
                   disabled={benchLoading}
                   onClick={() => void handleRunBenchmark(50)}
-                  className="rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-all hover:from-cyan-400 hover:to-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  color="#a78bfa"
+                  trailColor="#818cf8"
+                  backgroundColor="#1c1538"
+                  borderColor="rgba(167, 139, 250, 0.4)"
+                  textColor="#ffffff"
+                  duration={4}
+                  direction="clockwise"
+                  stars={1}
+                  trailLength={0.3}
+                  thickness={1}
+                  radius={12}
+                  glow={0.6}
+                  hover="lap"
+                  sparkle={false}
+                  clickPulse
+                  theme="dark"
+                  className="text-xs font-semibold"
+                  style={{ padding: "0.55rem 1rem" }}
                 >
                   {benchLoading && benchLimit === 50 ? "Running 50..." : "Full Run (50 Queries)"}
-                </button>
+                </StarBorder>
               </div>
             </div>
 

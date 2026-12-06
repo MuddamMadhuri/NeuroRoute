@@ -193,7 +193,6 @@ class ComplexityEstimator:
         self,
         query: str,
         *,
-        has_image: bool = False,
         force_baseline: bool = False,
     ) -> RoutingDecision:
         """Estimate query complexity and tool/tier requirements in <30ms locally."""
@@ -209,9 +208,6 @@ class ComplexityEstimator:
 
         # 2. Deterministic heuristics
         heuristics: list[str] = []
-        requires_vision = bool(has_image)
-        if requires_vision:
-            heuristics.append("vision_input")
 
         requires_math_tool = bool(_MATH_EXPRESSION_RE.search(query))
         if requires_math_tool:
@@ -235,7 +231,7 @@ class ComplexityEstimator:
 
         # Combine classifier probability score with heuristic adjustments
         complexity_score = base_score
-        if requires_math_tool or requires_rag or requires_vision or has_code:
+        if requires_math_tool or requires_rag or has_code:
             complexity_score = max(complexity_score, 0.45)
         if word_count >= 35:
             complexity_score = min(1.0, complexity_score + 0.12)
@@ -250,7 +246,7 @@ class ComplexityEstimator:
             initial_tier: TierName = "tier_3_deep"
         elif is_high_stakes or complexity_score >= 0.72:
             initial_tier = "tier_3_deep"
-        elif requires_rag or requires_math_tool or requires_vision or has_code or complexity_score >= 0.38:
+        elif requires_rag or requires_math_tool or has_code or complexity_score >= 0.38:
             initial_tier = "tier_2_tool"
         else:
             initial_tier = "tier_1_fast"
@@ -263,7 +259,6 @@ class ComplexityEstimator:
             final_tier=initial_tier,
             requires_rag=requires_rag,
             requires_math_tool=requires_math_tool,
-            requires_vision=requires_vision,
             router_latency_ms=router_latency_ms,
             heuristics_triggered=heuristics,
         )

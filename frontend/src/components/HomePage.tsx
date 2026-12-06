@@ -90,14 +90,29 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span>Launch Live Inference</span>
               <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
             </StarBorder>
-            <button
-              type="button"
+            <StarBorder
               onClick={onNavigateBenchmark}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-[#0b1120] px-5 py-2.5 text-sm font-semibold text-slate-200 transition-colors hover:border-cyan-500/50 hover:text-white"
+              color="#a78bfa"
+              trailColor="#818cf8"
+              backgroundColor="#0b1120"
+              borderColor="rgba(148, 163, 184, 0.25)"
+              duration={4}
+              direction="clockwise"
+              stars={1}
+              trailLength={0.3}
+              thickness={1}
+              radius={12}
+              glow={0.6}
+              hover="lap"
+              sparkle={false}
+              clickPulse
+              theme="dark"
+              className="pointer-events-auto text-sm font-semibold"
+              style={{ padding: "0.7rem 1.35rem" }}
             >
               <HugeiconsIcon icon={ChartHistogramIcon} size={16} className="text-violet-400" />
               <span>View Benchmark Suite</span>
-            </button>
+            </StarBorder>
           </div>
         </div>
       </section>
@@ -154,7 +169,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="text-[11px] font-mono uppercase text-cyan-400">Tier 2 · Tool &amp; RAG</div>
               <div className="mt-1 text-sm font-semibold text-white">Grounded Reasoning</div>
               <p className="mt-1 text-xs text-slate-400">
-                Pairs Flash inference with FAISS document retrieval, SymPy math, and vision.
+                Pairs Flash inference with FAISS document retrieval and exact SymPy math.
               </p>
             </div>
 
